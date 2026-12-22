@@ -1,0 +1,75 @@
+# Dotrino MCP — tu proyecto, como conector de Claude
+
+> **Parte del ecosistema [Dotrino](https://dotrino.com).** Dotrino es un ecosistema de aplicaciones centradas en la privacidad de los datos: tu información es tuya, y las decisiones sobre ella también — qué compartes, con quién, cuándo y por qué.
+
+Conecta Claude (Duet, claude.ai, Claude Desktop) con una carpeta de **tu máquina**. Claude
+puede leer, buscar, escribir archivos y ejecutar comandos ahí. Nada pasa por un servidor que
+guarde tus archivos: el túnel de Dotrino solo reenvía, y tu máquina contesta.
+
+**Entra solo quien apruebes tú.** Cuando un cliente se conecta, su navegador enseña un código
+de seis cifras y te llega un aviso al messenger. Hasta que lo apruebes en tu máquina no recibe
+nada.
+
+> ⚠️ **Es acceso completo.** `run_command` ejecuta cualquier orden con tus permisos de usuario.
+> Aprueba solo a clientes de tu propia cuenta, y revoca los que ya no uses.
+
+## Instalar y arrancar
+
+```sh
+npm config set @dotrino:registry https://dotrino-deps.s3.amazonaws.com/npm/   # una vez por máquina
+npm install -g --prefix ~/.dotrino/npm @dotrino/mcp
+dotrino-mcp start --root ~/mi-proyecto
+```
+
+Sale la URL del conector, `https://r.dotrino.com/<llave>/mcp`. La llave es la del aparato del
+túnel: no cambia entre arranques.
+
+En claude.ai: **Ajustes → Conectores → Añadir conector personalizado**, y pega la URL. Al
+conectar se abre una página con un código:
+
+```sh
+dotrino-mcp approve 123456     # o: dotrino-mcp deny 123456
+```
+
+## Comandos
+
+| Orden | Qué hace |
+|---|---|
+| `dotrino-mcp start [--root <dir>] [--name <n>]` | sirve la carpeta y la publica por el túnel. Cada `--name` es otro aparato con otra URL |
+| `dotrino-mcp approve <código>` / `deny <código>` | decide un pedido de acceso |
+| `dotrino-mcp pending` | pedidos que esperan |
+| `dotrino-mcp clients` / `revoke <id>` | clientes que entraron; quitar uno borra sus tokens |
+| `dotrino-mcp info [--json]` | qué aparato es (su ID) y la URL del conector |
+| `dotrino-mcp update [--approval on\|off] [--notify on\|off]` | cómo se actualiza solo |
+
+Las órdenes de control hablan con el servidor por un socket Unix de la máquina
+(`~/.dotrino/mcp/<name>/ctl.sock`), nunca por el túnel.
+
+## Herramientas que ve Claude
+
+`read_file`, `list_dir`, `search`, `write_file`, `edit_file` y `run_command`. Las rutas de
+archivos no pueden salir de `--root`; `run_command` corre con tus permisos y no tiene esa
+barrera. Un comando dura hasta 30 min; mientras corre, la respuesta manda señales de vida para
+que el túnel no la corte.
+
+## Cómo funciona
+
+- **MCP por HTTP** (Streamable HTTP, sin sesión), en `127.0.0.1`. Lo publica
+  [`@dotrino/tunnel`](https://github.com/imdotrino/dotrino-tunnel).
+- **OAuth 2.1**: registro dinámico de clientes, código con PKCE S256 y refresh token que rota
+  (acceso 1 h, refresh 30 días). En el disco (`~/.dotrino/mcp/<name>/oauth.json`) solo hay
+  hashes de los tokens.
+- Los metadatos de OAuth se buscan en la raíz del relay
+  (`/.well-known/oauth-authorization-server/<llave>`); el relay ≥ 0.3.0 se los pasa al túnel.
+
+## Desarrollo
+
+```sh
+npm install
+npm test
+node bin/cli.js start --root .
+```
+
+## Licencia
+
+MIT
