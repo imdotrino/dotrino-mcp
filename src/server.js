@@ -5,12 +5,16 @@
  * y con ella se escriben los metadatos de OAuth: el cliente solo conoce esa.
  */
 import http from 'node:http'
+import os from 'node:os'
 import { OAuth, OAuthError } from './oauth.js'
 import { makeTools } from './tools.js'
 
 export const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26']
 const KEEPALIVE_MS = 10_000   // el relay del túnel corta a los 30 s sin datos
 const MAX_BODY = 8 * 1024 * 1024
+const SYSTEM = { win32: 'Windows', darwin: 'macOS' }[/** @type {string} */ (process.platform)] || 'Linux'
+// En PowerShell la política por defecto no deja correr el `.ps1` que npm pone junto al `.cmd`.
+export const CLI = process.platform === 'win32' ? 'dotrino-mcp.cmd' : 'dotrino-mcp'
 
 /**
  * @typedef {object} ServerOptions
@@ -80,7 +84,7 @@ export function createServer (opts) {
         protocolVersion: PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0],
         capabilities: { tools: {} },
         serverInfo: { name: 'dotrino-mcp', title: 'Dotrino', version: opts.version },
-        instructions: `Access to the Dotrino project on its owner's machine (root: ${opts.root}). Read CLAUDE.md at the root before changing anything: it holds the project's rules. Files are read and written with the file tools; git, npm and the Dotrino CLIs run with run_command.`
+        instructions: `Access to a folder on its owner's ${SYSTEM} machine "${os.hostname()}" (root: ${opts.root}). If there is a CLAUDE.md at the root, read it before changing anything: it holds the project's rules. Files are read and written with the file tools; git, npm and the Dotrino CLIs run with run_command.`
       })
     }
     if (method === 'ping') return ok({})
@@ -148,10 +152,10 @@ export function createServer (opts) {
     opts.onPending?.(p)
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' })
     res.end(page('Aprueba el acceso · Approve access', `
-<p><b>${esc(p.clientName)}</b> pide acceso a tu proyecto Dotrino.<br><small>${esc(p.clientName)} asks for access to your Dotrino project.</small></p>
+<p><b>${esc(p.clientName)}</b> pide acceso a tu máquina.<br><small>${esc(p.clientName)} asks for access to your machine.</small></p>
 <p class="code">${p.code}</p>
 <p>Apruébalo en tu máquina · Approve it on your machine:</p>
-<pre>dotrino-mcp approve ${p.code}</pre>
+<pre>${CLI} approve ${p.code}</pre>
 <p id="s">Esperando… · Waiting…</p>
 <script>
 const id = ${JSON.stringify(p.id)}

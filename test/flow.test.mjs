@@ -56,7 +56,7 @@ test('OAuth + MCP: register, authorize, approve, token, tools', async () => {
     assert.equal(esc.result.isError, true)
     await call({ jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'edit_file', arguments: { path: 'a.txt', old_text: 'mundo', new_text: 'world' } } }, 'application/json')
     assert.equal(fs.readFileSync(path.join(tmp, 'a.txt'), 'utf8'), 'hola\nworld\n')
-    const run = await (await call({ jsonrpc: '2.0', id: 6, method: 'tools/call', params: { name: 'run_command', arguments: { command: 'pwd; echo hi' } } }, 'application/json')).json()
+    const run = await (await call({ jsonrpc: '2.0', id: 6, method: 'tools/call', params: { name: 'run_command', arguments: { command: 'echo one; echo hi' } } }, 'application/json')).json()
     assert.match(run.result.content[0].text, /exit 0\n.*\nhi/)
 
     const ref = await (await fetch(as.token_endpoint, { method: 'POST', body: new URLSearchParams({ grant_type: 'refresh_token', client_id: reg.client_id, refresh_token: tok.refresh_token }) })).json()

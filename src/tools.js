@@ -8,12 +8,13 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { spawn } from 'node:child_process'
+import { run, cut } from './shell.js'
+import { searchTree, SKIP_DIRS } from './search.js'
 
 const MAX_READ = 512 * 1024        // lo que se devuelve de un archivo de una vez
-const MAX_OUTPUT = 256 * 1024      // salida de un comando
 const DEFAULT_TIMEOUT = 120        // s
 const MAX_TIMEOUT = 1800           // s
+const WINDOWS = process.platform === 'win32'
 
 /** @param {string} root @param {string} p */
 export function resolveIn (root, p) {
@@ -21,30 +22,6 @@ export function resolveIn (root, p) {
   const rel = path.relative(root, abs)
   if (rel.startsWith('..') || path.isAbsolute(rel)) throw new Error(`path outside the project root: ${p}`)
   return abs
-}
-
-/** @param {string} s @param {number} max */
-const cut = (s, max) => s.length > max ? s.slice(0, max) + `\n… [cut: ${s.length - max} more characters]` : s
-
-/**
- * @param {string} cmd @param {string} cwd @param {number} timeoutS
- * @returns {Promise<{ code: number | null, out: string, timedOut: boolean }>}
- */
-function run (cmd, cwd, timeoutS) {
-  return new Promise((resolve) => {
-    const child = spawn('bash', ['-lc', cmd], { cwd, stdio: ['ignore', 'pipe', 'pipe'], detached: true })
-    let out = ''
-    let timedOut = false
-    const add = (/** @type {Buffer} */ d) => { if (out.length < MAX_OUTPUT * 2) out += d.toString() }
-    child.stdout.on('data', add)
-    child.stderr.on('data', add)
-    const timer = setTimeout(() => {
-      timedOut = true
-      try { process.kill(-(/** @type {number} */ (child.pid)), 'SIGKILL') } catch (_) {}
-    }, timeoutS * 1000)
-    child.on('close', (code) => { clearTimeout(timer); resolve({ code, out: cut(out, MAX_OUTPUT), timedOut }) })
-    child.on('error', (e) => { clearTimeout(timer); resolve({ code: -1, out: e.message, timedOut: false }) })
-  })
 }
 
 /**
@@ -92,7 +69,7 @@ export function makeTools ({ root }) {
     },
     {
       name: 'search',
-      description: 'Search the project for a regular expression (grep -rnE), skipping node_modules, dist and .git. Optional sub-path and glob (e.g. "*.md").',
+      description: `Search the project for a regular expression (${WINDOWS ? 'JavaScript syntax' : 'grep -rnE'}), skipping node_modules, dist and .git. Optional sub-path and glob (e.g. "*.md").`,
       inputSchema: {
         type: 'object',
         properties: {
@@ -105,7 +82,8 @@ export function makeTools ({ root }) {
       },
       async call ({ pattern, path: p, glob, ignore_case: ic }) {
         const dir = resolveIn(root, p || '.')
-        const args = ['-rnEI', '--exclude-dir=node_modules', '--exclude-dir=dist', '--exclude-dir=.git', '--exclude-dir=target']
+        if (WINDOWS) return cut(await searchTree({ root, dir, pattern, glob, ignoreCase: ic }), MAX_READ)
+        const args = ['-rnEI', ...SKIP_DIRS.map((d) => `--exclude-dir=${d}`)]
         if (ic) args.push('-i')
         if (glob) args.push(`--include=${glob}`)
         const q = (/** @type {string} */ s) => `'${s.replace(/'/g, `'\\''`)}'`
@@ -144,6 +122,8 @@ export function makeTools ({ root }) {
       async call ({ path: p, old_text: a, new_text: b, replace_all: all }) {
         const abs = resolveIn(root, p)
         const text = fs.readFileSync(abs, 'utf8')
+        // Un archivo con finales de línea de Windows: el texto suele llegar solo con \n.
+        if (text.includes('\r\n') && !a.includes('\r')) { a = a.replace(/\n/g, '\r\n'); b = b.replace(/\r?\n/g, '\r\n') }
         const n = text.split(a).length - 1
         if (n === 0) throw new Error('old_text not found')
         if (n > 1 && !all) throw new Error(`old_text appears ${n} times: add context or set replace_all`)
@@ -153,7 +133,7 @@ export function makeTools ({ root }) {
     },
     {
       name: 'run_command',
-      description: `Run a bash command on the owner's machine (git, npm, node, grep, the Dotrino CLIs…). cwd is relative to the project root. Timeout in seconds (default ${DEFAULT_TIMEOUT}, max ${MAX_TIMEOUT}). Returns the exit code and the combined output.`,
+      description: `Run a ${WINDOWS ? 'Windows PowerShell 5.1' : 'bash'} command on the owner's machine (git, npm, node${WINDOWS ? '' : ', grep'}, the Dotrino CLIs…). cwd is relative to the project root. Timeout in seconds (default ${DEFAULT_TIMEOUT}, max ${MAX_TIMEOUT}). Returns the exit code and the combined output.`,
       inputSchema: {
         type: 'object',
         properties: {

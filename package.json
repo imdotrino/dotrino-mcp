@@ -1,6 +1,6 @@
 {
   "name": "@dotrino/mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Tu proyecto, como conector MCP de Claude (Duet, claude.ai, Desktop): leer, escribir y ejecutar en tu máquina, detrás de OAuth que apruebas tú. Publicado con el túnel de Dotrino. Ecosistema Dotrino.",
   "license": "MIT",
   "type": "module",
@@ -16,7 +16,7 @@
     "node": ">=20"
   },
   "scripts": {
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test"
   },
   "repository": {
     "type": "git",
@@ -30,7 +30,7 @@
     "tunnel"
   ],
   "dependencies": {
-    "@dotrino/remote-agent": "0.30.0",
+    "@dotrino/remote-agent": "0.43.1",
     "@dotrino/tunnel": "0.5.7",
     "@dotrino/update": "0.19.0",
     "@dotrino/vault": "0.115.0"

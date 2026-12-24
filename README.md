@@ -31,19 +31,42 @@ conectar se abre una página con un código:
 dotrino-mcp approve 123456     # o: dotrino-mcp deny 123456
 ```
 
+Para que arranque solo, en vez de `start`:
+
+```sh
+dotrino-mcp service install --root ~/mi-proyecto
+```
+
+### En Windows
+
+Hace falta Node 20 o más nuevo (`winget install OpenJS.NodeJS.LTS`). En PowerShell, sin
+administrador:
+
+```powershell
+npm.cmd config set "@dotrino:registry" "https://dotrino-deps.s3.amazonaws.com/npm/"
+npm.cmd install -g "@dotrino/mcp"
+dotrino-mcp.cmd service install --root "C:\mi-proyecto"
+```
+
+Arranca con tu sesión, sin ventana. Los comandos llevan `.cmd` porque la política de ejecución de
+PowerShell no deja correr los `.ps1` de npm. Claude usa ahí Windows PowerShell 5.1 en vez de bash.
+El aviso al messenger de un pedido de acceso no sale en Windows: el código está en la página.
+
 ## Comandos
 
 | Orden | Qué hace |
 |---|---|
 | `dotrino-mcp start [--root <dir>] [--name <n>]` | sirve la carpeta y la publica por el túnel. Cada `--name` es otro aparato con otra URL |
+| `dotrino-mcp service install --root <dir> [--name <n>]` | lo mismo, como servicio de tu usuario: arranca solo. También `service uninstall` y `service status` |
 | `dotrino-mcp approve <código>` / `deny <código>` | decide un pedido de acceso |
 | `dotrino-mcp pending` | pedidos que esperan |
 | `dotrino-mcp clients` / `revoke <id>` | clientes que entraron; quitar uno borra sus tokens |
 | `dotrino-mcp info [--json]` | qué aparato es (su ID) y la URL del conector |
 | `dotrino-mcp update [--approval on\|off] [--notify on\|off]` | cómo se actualiza solo |
 
-Las órdenes de control hablan con el servidor por un socket Unix de la máquina
-(`~/.dotrino/mcp/<name>/ctl.sock`), nunca por el túnel.
+Las órdenes de control hablan con el servidor por un canal de la máquina, nunca por el túnel: un
+socket Unix (`~/.dotrino/mcp/<name>/ctl.sock`) o, en Windows, una tubería con nombre aleatorio y
+llave (`ctl.pipe`, en la misma carpeta).
 
 ## Herramientas que ve Claude
 
