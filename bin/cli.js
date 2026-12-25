@@ -20,6 +20,7 @@ import { createServer, CLI } from '../src/server.js'
 import { service, saveConfig, savedRoot, checkRoot, agentPidFile, dropStalePids } from '../src/service.js'
 import { deviceInfo, formatDeviceInfo } from '@dotrino/vault/device-info'
 import { loadLink } from '@dotrino/remote-agent/link'
+import { hasOwnProfile } from '@dotrino/remote-agent/own-profile'
 import { listenLocal, connectLocal } from '@dotrino/remote-agent/local'
 import { watchSelfUpdateNpm, updatePrefsCommand, updateStatusText } from '@dotrino/update/npm'
 
@@ -27,7 +28,8 @@ const pkg = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(impo
 const argv = process.argv.slice(2)
 const flag = (/** @type {string} */ n) => { const i = argv.indexOf(`--${n}`); return i >= 0 ? argv.splice(i, 2)[1] : undefined }
 const name = flag('name') || 'mcp'
-if (!/^[a-z0-9-]{1,32}$/.test(name)) { console.error('dotrino-mcp: --name uses [a-z0-9-], up to 32'); process.exit(1) }
+// 20 y no 32: el aparato del túnel se llama `dotrino-mcp-<name>`, y ese nombre no pasa de 32.
+if (!/^[a-z0-9-]{1,20}$/.test(name)) { console.error('dotrino-mcp: --name uses [a-z0-9-], up to 20'); process.exit(1) }
 const dir = path.join(os.homedir(), '.dotrino', 'mcp', name)
 const cli = fs.realpathSync(fileURLToPath(import.meta.url))
 const tunnelName = `dotrino-mcp-${name}`
@@ -68,13 +70,16 @@ async function start () {
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
   let base = ''
   const log = (/** @type {string} */ m) => console.log(`${new Date().toISOString()} ${m}`)
+  // Con varios conectores en la máquina, la orden sin `--name` le hablaría a otro.
+  const approveCommand = (/** @type {string} */ code) => `${CLI} approve ${code}${name === 'mcp' ? '' : ` --name ${name}`}`
   const { server, oauth } = createServer({
     root,
+    approveCommand,
     version: pkg.version,
     oauthFile: path.join(dir, 'oauth.json'),
     base: () => base,
     log,
-    onPending: (p) => notifyOwner(`dotrino-mcp: "${p.clientName}" pide acceso a ${root}. Para dejarlo entrar: dotrino-mcp approve ${p.code}`)
+    onPending: (p) => notifyOwner(`dotrino-mcp: "${p.clientName}" pide acceso a ${root}. Para dejarlo entrar: ${approveCommand(p.code)}`)
   })
   await new Promise((resolve) => server.listen(port, '127.0.0.1', () => resolve(null)))
   const local = /** @type {import('node:net').AddressInfo} */ (server.address()).port
@@ -194,7 +199,7 @@ async function main () {
       const link = loadLink(inst.dir)
       if (!link) throw new Error(`no identity yet (${inst.dir}): it is created the first time you run "dotrino-mcp start"`)
       const info = await deviceInfo(link, { kind: TUNNEL_KIND, name: inst.name, version: pkg.version, dir: inst.dir })
-      if (link.self === true) info.vault = 'none (own identity)'
+      if (hasOwnProfile(inst.dir)) info.vault = 'none (own identity)'
       /** @type {any} */
       let live = null
       try { live = await ctl({ op: 'info' }) } catch (_) {}

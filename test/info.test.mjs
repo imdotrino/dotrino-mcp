@@ -3,35 +3,35 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { createRequire } from 'node:module'
+import { webcrypto } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { fileURLToPath } from 'node:url'
+import { saveLink } from '@dotrino/remote-agent/link'
+import { OWN_VAULT_DIR } from '@dotrino/remote-agent/own-profile'
 
 const CLI = fileURLToPath(new URL('../bin/cli.js', import.meta.url))
 
-// El túnel trae su propio `@dotrino/remote-agent`, más viejo que el de esta pieza, y los dos leen el
-// mismo enlace. De su llave sale la URL del conector: si `info` lo reescribiera, cambiaría.
-test('info reads the link the tunnel made and leaves it byte for byte', async () => {
+// De la llave del enlace sale la URL del conector: si `info` lo reescribiera, cambiaría. El conector
+// de verdad, creado por el túnel, se prueba en `connector.test.mjs`; esto no necesita red ni proxio.
+test('info says it has its own identity, without network, and leaves the link byte for byte', async () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'mcp-info-'))
-  const saved = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE }
-  Object.assign(process.env, { HOME: home, USERPROFILE: home })
   try {
-    const { tunnelInstance, TUNNEL_KIND } = await import('@dotrino/tunnel')
-    const fromTunnel = createRequire(import.meta.resolve('@dotrino/tunnel'))
-    const old = await import(pathToFileURL(fromTunnel.resolve('@dotrino/remote-agent/link')).href)
-    const { dir } = tunnelInstance('dotrino-mcp-mcp')
-    assert.ok(dir.startsWith(home), dir)
-    const link = await old.selfLink({ label: TUNNEL_KIND, dir })
+    const dir = path.join(home, '.dotrino', 'agent', 'tunnel', 'dotrino-mcp-mcp')
+    const { publicKey } = await webcrypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])
+    const publickey = JSON.stringify(await webcrypto.subtle.exportKey('jwk', publicKey))
+    saveLink(dir, { device: { publickey }, cert: { seq: 2 }, iss: publickey })
+    fs.mkdirSync(path.join(dir, OWN_VAULT_DIR))
+    fs.writeFileSync(path.join(dir, OWN_VAULT_DIR, 'profiles.json'), '{}')
 
-    const snapshot = () => Object.fromEntries(fs.readdirSync(dir).sort().map((f) => [f, fs.readFileSync(path.join(dir, f), 'base64')]))
-    const before = snapshot()
-    const info = JSON.parse(execFileSync(process.execPath, [CLI, 'info', '--json'], { encoding: 'utf8', env: process.env }))
+    const file = path.join(dir, 'link.json')
+    const before = fs.readFileSync(file, 'base64')
+    const env = { ...process.env, HOME: home, USERPROFILE: home, DOTRINO_AGENT_HOME: '', DOTRINO_IDENTITY_SOCKET: '/nonexistent' }
+    const info = JSON.parse(execFileSync(process.execPath, [CLI, 'info', '--json'], { encoding: 'utf8', env }))
+    assert.match(info.id, /^[0-9A-F]{4}-[0-9A-F]{4}$/)
     assert.equal(info.vault, 'none (own identity)')
     assert.equal(info.connector, null)
-    assert.deepEqual(snapshot(), before)
-    assert.equal(old.loadLink(dir).device.publickey, link.device.publickey)
+    assert.equal(fs.readFileSync(file, 'base64'), before)
   } finally {
-    for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v }
     fs.rmSync(home, { recursive: true, force: true })
   }
 })

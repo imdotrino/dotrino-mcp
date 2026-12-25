@@ -22,7 +22,8 @@ dotrino-mcp start --root ~/mi-proyecto
 ```
 
 Sale la URL del conector, `https://r.dotrino.com/<llave>/mcp`. La llave es la del aparato del
-túnel: no cambia entre arranques.
+túnel: no cambia entre arranques. No hace falta bóveda: la primera vez el conector crea su propia
+identidad, y solo entonces necesita el proxio de Dotrino.
 
 En claude.ai: **Ajustes → Conectores → Añadir conector personalizado**, y pega la URL. Al
 conectar se abre una página con un código:
@@ -64,6 +65,12 @@ El aviso al messenger de un pedido de acceso no sale en Windows: el código est�
 | `dotrino-mcp info [--json]` | qué aparato es (su ID) y la URL del conector |
 | `dotrino-mcp update [--approval on\|off] [--notify on\|off]` | cómo se actualiza solo |
 
+`--name` admite `[a-z0-9-]`, hasta 20 letras; sin él es `mcp`. Las órdenes de un conector con nombre
+lo llevan también: `dotrino-mcp approve 123456 --name otro`.
+
+Con `update --approval on` un conector sin bóveda **no se actualiza solo**: no hay a quién
+preguntarle. Sirve para dejarlo en su versión.
+
 Las órdenes de control hablan con el servidor por un canal de la máquina, nunca por el túnel: un
 socket Unix (`~/.dotrino/mcp/<name>/ctl.sock`) o, en Windows, una tubería con nombre aleatorio y
 llave (`ctl.pipe`, en la misma carpeta).
@@ -92,6 +99,9 @@ npm install
 npm test
 node bin/cli.js start --root .
 ```
+
+`test/connector.test.mjs` crea un conector de punta a punta sin salir de la máquina: usa el relay de
+`../dotrino-tunnel` y el proxio de `../dotrino-proxy`. Sin esos repos al lado, o fuera de Linux, se salta.
 
 ## Licencia
 

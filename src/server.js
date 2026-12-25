@@ -22,6 +22,7 @@ export const CLI = process.platform === 'win32' ? 'dotrino-mcp.cmd' : 'dotrino-m
  * @property {string} oauthFile
  * @property {string} version
  * @property {() => string} base      URL pública, sin barra final
+ * @property {(code: string) => string} approveCommand   la orden con la que se deja entrar a un cliente
  * @property {(p: import('./oauth.js').Pending) => void} [onPending]
  * @property {(m: string) => void} [log]
  */
@@ -155,7 +156,7 @@ export function createServer (opts) {
 <p><b>${esc(p.clientName)}</b> pide acceso a tu máquina.<br><small>${esc(p.clientName)} asks for access to your machine.</small></p>
 <p class="code">${p.code}</p>
 <p>Apruébalo en tu máquina · Approve it on your machine:</p>
-<pre>${CLI} approve ${p.code}</pre>
+<pre>${esc(opts.approveCommand(p.code))}</pre>
 <p id="s">Esperando… · Waiting…</p>
 <script>
 const id = ${JSON.stringify(p.id)}

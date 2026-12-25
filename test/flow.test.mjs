@@ -10,7 +10,7 @@ test('OAuth + MCP: register, authorize, approve, token, tools', async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mcp-'))
   fs.writeFileSync(path.join(tmp, 'a.txt'), 'hola\nmundo\n')
   let base = ''
-  const { server, oauth } = createServer({ root: tmp, version: 't', oauthFile: path.join(tmp, '.o', 'oauth.json'), base: () => base })
+  const { server, oauth } = createServer({ root: tmp, version: 't', oauthFile: path.join(tmp, '.o', 'oauth.json'), base: () => base, approveCommand: (code) => `dotrino-mcp approve ${code}` })
   await new Promise((r) => server.listen(0, '127.0.0.1', r))
   base = `http://127.0.0.1:${server.address().port}`
   try {
